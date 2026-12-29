@@ -1,4 +1,4 @@
-# manet macOS lab — full macOS 27.3 build for Redmi K70 Pro (SM8650).
+﻿# manet macOS lab 鈥?full macOS 27.3 build for Redmi K70 Pro (SM8650).
 # FORK VARIANT: runs on GitHub-hosted macOS runners and checks out the
 # upstream public uefi-manet repository, so no self-hosted runner is needed.
 #
@@ -32,8 +32,8 @@ on:
       xcode:
         description: Xcode major version to select on the runner
         type: choice
-        options: ["26.6", "26.5", "26.4"]
-        default: "26.6"
+        options: ["26.3", "26.2", "26.1"]
+        default: "26.3"
       steps:
         description: Build depth (kernel = smoke, package = full generic images)
         type: choice
@@ -73,7 +73,7 @@ jobs:
     # Fork variant: GitHub-hosted macOS runner (no self-hosted runner needed).
     # The workflow has no pull_request trigger, so fork code cannot run on
     # unsolicited PRs; only the fork owner can dispatch it.
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 360
     env:
       UNIXNU_IPSW_JOBS: 16
