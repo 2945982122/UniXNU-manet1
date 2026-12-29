@@ -29,10 +29,15 @@ on:
         description: UniXNU core branch or commit (empty matches this branch name if present, else main)
         type: string
         default: ""
-      xcode:
-        description: Xcode major version to select on the runner
+      runner:
+        description: GitHub-hosted macOS runner image
         type: choice
-        options: ["26.3", "26.2", "26.1"]
+        options: ["macos-15", "macos-26"]
+        default: "macos-15"
+      xcode:
+        description: Xcode major version to select on the runner (macos-15 has 26.3/26.2/26.1; macos-26 has 26.6/26.5/26.4)
+        type: choice
+        options: ["26.3", "26.2", "26.1", "26.6", "26.5", "26.4"]
         default: "26.3"
       steps:
         description: Build depth (kernel = smoke, package = full generic images)
@@ -44,28 +49,13 @@ on:
         type: choice
         options: ["native", "m2v"]
         default: "native"
-  # Fine-grained PATs cannot call the workflow_dispatch API, so pushes to
-  # main that touch build-relevant paths also trigger the kernel smoke
-  # (dispatch defaults: steps=kernel, gpu_backend=native, xcode=26.6).
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/macos-lab.yml'
-      - 'board.toml'
-      - 'configs/**'
-      - 'dts/**'
-      - 'soc/**'
-      - 'native/**'
-      - 'patches/**'
-      - 'feeds.toml'
-      - 'unixnu.lock'
-  # Fork variant: manual dispatch only; no schedule.
+  # Fork variant: manual dispatch only; no push trigger.
 
 permissions:
   contents: read
 
 concurrency:
-  group: manet-macos-lab-${{ github.ref }}-${{ inputs.steps }}
+  group: manet-macos-lab-${{ github.ref }}-${{ inputs.steps || 'kernel' }}-${{ inputs.runner || 'macos-15' }}
   cancel-in-progress: false
 
 jobs:
@@ -73,14 +63,14 @@ jobs:
     # Fork variant: GitHub-hosted macOS runner (no self-hosted runner needed).
     # The workflow has no pull_request trigger, so fork code cannot run on
     # unsolicited PRs; only the fork owner can dispatch it.
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 360
     env:
       UNIXNU_IPSW_JOBS: 16
       HOMEBREW_NO_AUTO_UPDATE: 1
       GITHUB_TOKEN: ${{ github.token }}
       UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
-      UNIXNU_GPU_BACKEND: ${{ inputs.gpu_backend }}
+      UNIXNU_GPU_BACKEND: ${{ inputs.gpu_backend || 'native' }}
     steps:
       - name: Resolve refs
         id: refs
@@ -134,19 +124,27 @@ jobs:
           python-version: '3.14'
 
       - name: Select Xcode
+        env:
+          XCODE_INPUT: ${{ inputs.xcode }}
         run: |
           XCODE_DEV=""
-          if [ -d "/Applications/Xcode_${{ inputs.xcode }}.app/Contents/Developer" ]; then
-            XCODE_DEV="/Applications/Xcode_${{ inputs.xcode }}.app/Contents/Developer"
-          else
-            LATEST=$(ls -d /Applications/Xcode_${{ inputs.xcode }}.*.app 2>/dev/null | sort -V | tail -n 1 || true)
-            if [ -n "$LATEST" ] && [ -d "$LATEST/Contents/Developer" ]; then
-              XCODE_DEV="$LATEST/Contents/Developer"
-            elif [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
-              XCODE_DEV="/Applications/Xcode.app/Contents/Developer"
+          if [ -n "$XCODE_INPUT" ]; then
+            if [ -d "/Applications/Xcode_${XCODE_INPUT}.app/Contents/Developer" ]; then
+              XCODE_DEV="/Applications/Xcode_${XCODE_INPUT}.app/Contents/Developer"
+            else
+              LATEST=$(ls -d /Applications/Xcode_${XCODE_INPUT}.*.app 2>/dev/null | sort -V | tail -n 1 || true)
+              if [ -n "$LATEST" ] && [ -d "$LATEST/Contents/Developer" ]; then
+                XCODE_DEV="$LATEST/Contents/Developer"
+              fi
             fi
+          elif [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
+            XCODE_DEV="/Applications/Xcode.app/Contents/Developer"
           fi
-          [ -n "$XCODE_DEV" ] || { echo "No usable Xcode installation found under /Applications" >&2; exit 1; }
+          if [ -z "$XCODE_DEV" ]; then
+            echo "Requested Xcode ${XCODE_INPUT:-default} is not installed on this runner." >&2
+            ls -d /Applications/Xcode*.app >&2 || true
+            exit 1
+          fi
           echo "DEVELOPER_DIR=$XCODE_DEV" >> "$GITHUB_ENV"
           DEVELOPER_DIR="$XCODE_DEV" xcodebuild -version
           DEVELOPER_DIR="$XCODE_DEV" xcrun --sdk iphoneos --show-sdk-version
@@ -211,7 +209,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: manet-macos-27-${{ inputs.steps }}
+          name: manet-macos-27-${{ inputs.steps || 'kernel' }}
           path: artifacts/
           compression-level: 0
           retention-days: 3
@@ -219,7 +217,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: manet-build-logs-${{ inputs.steps }}
+          name: manet-build-logs-${{ inputs.steps || 'kernel' }}
           path: |
             UniXNU/out/manet/*/*/logs/*.log
             UniXNU/out/manet/*/*/tree/build/**/*.log
