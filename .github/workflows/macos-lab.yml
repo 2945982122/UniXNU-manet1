@@ -1,4 +1,6 @@
 # manet macOS lab — full macOS 27.3 build for Redmi K70 Pro (SM8650).
+# FORK VARIANT: runs on GitHub-hosted macOS runners and checks out the
+# upstream public uefi-manet repository, so no self-hosted runner is needed.
 #
 # Route decision 2026-12-21 (owner-approved): direct macOS 27.3 mainline.
 # Modeled on UniXNU-sheng's macos-lab.yml, with the v1 scope stated honestly:
@@ -57,8 +59,7 @@ on:
       - 'patches/**'
       - 'feeds.toml'
       - 'unixnu.lock'
-  # The hourly hosted-runner grab schedule was removed 2026-12-22 when the
-  # build moved to the owner's self-hosted Mac runner (see runs-on above).
+  # Fork variant: manual dispatch only; no schedule.
 
 permissions:
   contents: read
@@ -69,13 +70,10 @@ concurrency:
 
 jobs:
   images:
-    # Self-hosted runner (2026-12-22, owner-approved): the owner's M1 Max Mac
-    # is registered as a self-hosted runner because hosted macos-26 capacity
-    # cancellations blocked runs 8-11 ("not acquired by Runner"). Build stays
-    # read-only on this machine: no flashing, no device interaction.
-    # NOTE: the repo is public but this workflow has NO pull_request trigger,
-    # so third-party code can never execute on the runner.
-    runs-on: [self-hosted, macOS]
+    # Fork variant: GitHub-hosted macOS runner (no self-hosted runner needed).
+    # The workflow has no pull_request trigger, so fork code cannot run on
+    # unsolicited PRs; only the fork owner can dispatch it.
+    runs-on: macos-26
     timeout-minutes: 360
     env:
       UNIXNU_IPSW_JOBS: 16
@@ -126,7 +124,7 @@ jobs:
       - name: Check out firmware sources
         uses: actions/checkout@v4
         with:
-          repository: ${{ github.repository_owner }}/uefi-manet
+          repository: zxz1984/uefi-manet
           ref: main
           path: uefi-manet
           submodules: false
