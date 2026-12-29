@@ -1,4 +1,4 @@
-﻿# manet macOS lab 鈥?full macOS 27.3 build for Redmi K70 Pro (SM8650).
+# manet macOS lab — full macOS 27.3 build for Redmi K70 Pro (SM8650).
 # FORK VARIANT: runs on GitHub-hosted macOS runners and checks out the
 # upstream public uefi-manet repository, so no self-hosted runner is needed.
 #
